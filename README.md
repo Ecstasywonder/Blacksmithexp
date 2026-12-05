@@ -1,16 +1,16 @@
-# Chairly
+<!-- PORTFOLIO_STAR_V1 -->
+# Chairly — Secure Multi-Tenant Appointment SaaS
 
-Multi-tenant public-page and appointment-request platform for salons, barbers, makeup artists, and related small businesses. A public booking request is persisted as a tenant-owned pending appointment and appears automatically in the authenticated owner dashboard.
+**Engineering case study — STAR framework**
 
-The product requirements are in [PRD.md](./PRD.md), the technical design is in [Architecture.md](./Architecture.md), and repository guidance is in [AGENTS.md](./AGENTS.md).
+### Situation
+Public booking in a multi-tenant system creates risks around tenant boundaries, abusive traffic and duplicate submissions.
 
-## Workspace
+### Task
+Design an appointment platform with explicit authorization boundaries and safe retry behavior.
 
-- `apps/web` — Next.js App Router application
-- `packages/database` — PostgreSQL schema, migrations, and database boundary
-- `packages/domain` — framework-independent booking and authorization rules
-- `packages/shared` — shared validation and error contracts
-- `tests/e2e` — critical browser journeys
+### Action
+Implemented a Next.js/PostgreSQL application with OIDC, tenant-/role-aware authorization, validation contracts, request IDs, rate limits, trusted-proxy HMAC checks, idempotency handling and browser E2E tests.
 
 ## Run the booking slice
 
@@ -73,19 +73,85 @@ checks; its source is preserved separately on
 ## Other development setups
 
 For development outside the isolated slice, install Node.js 22+ and pnpm 11+, configure `.env.example` values, provision PostgreSQL migration/runtime roles and an OIDC provider, run `pnpm install`, `pnpm db:migrate`, then `pnpm dev`. The slice above requires none of these manual steps.
+### Result
+The repository documents 201 responses for new bookings and 200 for idempotent replays, alongside security-oriented verification commands. These are implementation properties documented in the codebase, not evidence of an externally audited production service.
 
-## Business authentication
+**Evidence and technical detail:** [Architecture](Architecture.md) · [Product requirements](PRD.md)
 
-Configure a managed OpenID Connect provider with the callback URL `${APP_ORIGIN}/auth/callback`. `AUTH_ISSUER_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, and a random `AUTH_SESSION_SECRET` of at least 32 characters are required. The provider issuer/subject pair must already map to a local `users` row with an active owner membership; the callback never accepts a tenant or role from the browser.
+> **Accuracy note:** Outcomes refer to documented implementation and verification. Unmeasured user impact, production reliability, and commercial success are not implied.
 
-The deployment runtime role needs `EXECUTE` on `app.resolve_published_tenant(text)`, `app.resolve_owner_membership(text, text)`, and `app.consume_public_booking_rate_limit(text, integer, integer)`. It must not own schema objects or have `BYPASSRLS`.
+---
 
-## Public booking contract
+## Full technical documentation
+
+# Chairly — Multi-Tenant Appointment SaaS
+
+**Secure multi-tenant appointment platform designed around tenant isolation, authorization and reliable public booking.**
 
 `POST /api/public/{tenantSlug}/appointments` requires an `Idempotency-Key` header (8–200 letters, digits, `.`, `_`, `:`, or `-`; reuse it when retrying the same request) and accepts JSON containing `serviceId`, `customerName`, `contactDetail`, and a timezone-local `preferredTime` in `YYYY-MM-DDTHH:mm` form. A newly created request returns `201` with `outcome: "created"`; an idempotent replay returns `200` with `outcome: "duplicate"`. Both responses include the original appointment ID and `pending` status. Invalid, unmatched, conflicting, rate-limited, and internal failures use the safe customer message documented in the product requirements and include a request ID; `429` responses include `Retry-After`.
+Chairly is a portfolio engineering project focused on the parts of SaaS systems that become difficult at scale: tenant-aware authorization, database boundaries, abuse prevention, idempotent APIs and end-to-end verification.
 
-Set `RATE_LIMIT_SECRET` to a separate random value of at least 32 characters. Only an HMAC of the normalized business slug and proxy-supplied client address is persisted in rate-limit counters. Vercel deployments use the platform-overwritten `x-vercel-forwarded-for` header.
+## Engineering highlights
 
-For self-hosting, keep the application origin private and configure the trusted gateway to strip inbound client-identity headers, set exactly one client IP in the header named by `TRUSTED_PROXY_CLIENT_IP_HEADER`, and set `x-chairly-client-ip-signature` to the lowercase hex HMAC-SHA256 of `client-ip:v1\0<header-name>\0<client-ip>` using the separate 32-or-more-character `TRUSTED_PROXY_CLIENT_IP_SECRET`. The application compares that signature in constant time and fails closed when the header, secret, IP, or signature is invalid. It never trusts `x-forwarded-for` by default.
+- Next.js App Router application
+- PostgreSQL persistence with an explicit database boundary
+- Managed OIDC authentication
+- Tenant- and role-aware authorization
+- Shared validation and error contracts
+- Public appointment booking API with idempotency
+- Rate limiting and request-size limits
+- HMAC trusted-proxy client identity with fail-closed behavior
+- Constant-time signature comparison
+- Request IDs for operational traceability
+- Safe customer-facing error messages
+- Retry-After handling for 429 responses
+- Browser E2E coverage
+- Architecture, PRD and agent-development documentation
 
-The route streams and enforces its 8 KiB JSON limit without buffering an unbounded request body. A self-hosted reverse proxy should enforce the same or a stricter payload limit before traffic reaches Next.js.
+## Core reliability behavior
+
+The public booking endpoint is designed to make retries safe:
+
+- `201 Created` when a new booking is accepted
+- `200 OK` when an idempotent duplicate request is replayed
+
+The system also treats security boundaries explicitly rather than relying on framework defaults or client-provided identity headers.
+
+## Architecture
+
+Browser → Next.js application → authentication / authorization / validation / rate limiting → PostgreSQL
+
+See `Architecture.md` for the full system model and security boundaries.
+
+## Local development
+
+Requirements: Node.js 22+, pnpm 11+, PostgreSQL.
+
+    pnpm install
+    pnpm db:migrate
+    pnpm dev
+
+## Verification
+
+    pnpm format:check
+    pnpm lint
+    pnpm typecheck
+    pnpm test
+    pnpm test:e2e
+
+## Security model
+
+The project intentionally documents tenant isolation, authorization boundaries, trusted-proxy assumptions, request identity handling, abuse controls, idempotency, error disclosure and database security boundaries.
+
+It is a portfolio project and should not be deployed with production credentials without a deployment-specific security review.
+
+## Portfolio focus
+
+**Multi-tenancy → authorization → database security → API reliability → abuse prevention → automated testing**
+
+---
+
+**Chinwendu Onyeani**  
+Software / DevOps Engineer  
+GitHub: https://github.com/Ecstasywonder  
+Email: chinwenduonyeani@gmail.com
