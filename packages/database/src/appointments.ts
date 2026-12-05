@@ -582,6 +582,13 @@ export class PostgresAppointmentRequestRepository implements AppointmentRequestR
           const { assignment, startsAt, endsAt } = selected;
 
           const isEmail = emailPattern.test(command.contactDetail);
+          if (!isEmail) {
+            // Different booking times have different request identities. Lock
+            // the tenant/contact separately so concurrent bookings reuse a customer.
+            await transaction.execute(
+              sql`select pg_advisory_xact_lock(hashtextextended(${`customer-phone:${tenantId}:${command.contactDetail}`}, 0))`,
+            );
+          }
           const customerRows = isEmail
             ? await transaction.execute<{ id: string }>(sql`
                 insert into customers
@@ -596,11 +603,29 @@ export class PostgresAppointmentRequestRepository implements AppointmentRequestR
                 returning id
               `)
             : await transaction.execute<{ id: string }>(sql`
-                insert into customers
-                  (tenant_id, name, email, phone, contact_detail)
-                values
-                  (${tenantId}, ${command.customerName}, null, ${command.contactDetail}, ${command.contactDetail})
-                returning id
+                with existing as (
+                  select id from customers
+                  where tenant_id = ${tenantId}
+                    and email is null
+                    and phone = ${command.contactDetail}
+                  order by created_at, id
+                  limit 1
+                ), updated as (
+                  update customers
+                  set name = ${command.customerName},
+                    contact_detail = ${command.contactDetail}, updated_at = now()
+                  where tenant_id = ${tenantId}
+                    and id = (select id from existing)
+                  returning id
+                ), inserted as (
+                  insert into customers
+                    (tenant_id, name, email, phone, contact_detail)
+                  select ${tenantId}, ${command.customerName}, null,
+                    ${command.contactDetail}, ${command.contactDetail}
+                  where not exists (select 1 from existing)
+                  returning id
+                )
+                select id from updated union all select id from inserted
               `);
           const customerId = customerRows[0]?.id;
           if (!customerId) {
