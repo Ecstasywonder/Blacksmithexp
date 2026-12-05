@@ -256,7 +256,9 @@ async function createFixture() {
 
 function bookingTest(
   name: string,
-  scenario: (fixture: Awaited<ReturnType<typeof createFixture>>) => Promise<void>,
+  scenario: (
+    fixture: Awaited<ReturnType<typeof createFixture>>,
+  ) => Promise<void>,
 ) {
   test(
     name,
@@ -893,17 +895,16 @@ bookingTest(
 bookingTest(
   "serializes different customers racing for the same staff slot",
   async ({ repository, tenantA, appointmentDate }) => {
-    const racingCommands = ["First Racer", "Second Racer"].map(
-      (customerName) =>
-        requestAppointment(repository, {
-          tenantSlug: tenantA.slug,
-          serviceId: tenantA.serviceId,
-          customerName,
-          contactDetail: `${customerName.replace(" ", ".")}@example.test`,
-          preferredTime: `${appointmentDate}T14:00`,
-          idempotencyKey: randomUUID(),
-          requestId: randomUUID(),
-        }),
+    const racingCommands = ["First Racer", "Second Racer"].map((customerName) =>
+      requestAppointment(repository, {
+        tenantSlug: tenantA.slug,
+        serviceId: tenantA.serviceId,
+        customerName,
+        contactDetail: `${customerName.replace(" ", ".")}@example.test`,
+        preferredTime: `${appointmentDate}T14:00`,
+        idempotencyKey: randomUUID(),
+        requestId: randomUUID(),
+      }),
     );
     const racingResults = await Promise.all(racingCommands);
     assert.equal(racingResults.filter((result) => result.ok).length, 1);
