@@ -122,9 +122,10 @@ test("runner success requires migrations, checks, reset, and both browser suites
     "pnpm test",
     "--reset-appointments",
     "playwright.slice.config.ts",
-    "test:e2e",
+    "pnpm --filter @chairly/e2e test:synthetic",
   ]) {
     assert.ok(result.calls.includes(command), command);
   }
+  assert.doesNotMatch(result.calls, /pnpm test:e2e/);
   assert.match(result.output, /Booking slice PASSED/);
 });
