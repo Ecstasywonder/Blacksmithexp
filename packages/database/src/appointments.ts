@@ -190,7 +190,7 @@ async function selectAvailableAssignment(
 
   for (const assignment of assignments) {
     const preferredTimes = await transaction.execute<{
-      startsAt: string;
+      startsAtMs: number;
       roundTrip: string;
       meetsLeadTime: boolean;
       withinHorizon: boolean;
@@ -227,8 +227,8 @@ async function selectAvailableAssignment(
     }
     hasValidPreferredTime = true;
 
-    // Drizzle's raw PostgreSQL results leave timestamps as strings.
-    const startsAt = new Date(preferred.startsAt);
+    // PostgreSQL returns epoch milliseconds for an unambiguous UTC instant.
+    const startsAt = new Date(preferred.startsAtMs);
     const endsAt = new Date(
       startsAt.getTime() + assignment.durationMinutes * 60_000,
     );
