@@ -278,10 +278,7 @@ function bookingTest(
 
 bookingTest(
   "resolves owner identity and rejects an unknown identity",
-  async ({
-    runtime,
-    tenantA,
-  }) => {
+  async ({ runtime, tenantA }) => {
     assert.deepEqual(
       await resolveOwnerIdentity(
         runtime.db,
@@ -425,13 +422,7 @@ bookingTest(
 
 bookingTest(
   "creates distinct-time bookings and rejects buffered overlap in both database timezones",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-    tenantB,
-    appointmentDate,
-  }) => {
+  async ({ administrator, repository, tenantA, tenantB, appointmentDate }) => {
     const tenantAIdempotencyKey = randomUUID();
     const identicalCustomer = {
       customerName: "  Ada Okafor  ",
@@ -499,11 +490,7 @@ bookingTest(
 
 bookingTest(
   "serializes simultaneous identical requests with independent keys",
-  async ({
-    repository,
-    tenantA,
-    appointmentDate,
-  }) => {
+  async ({ repository, tenantA, appointmentDate }) => {
     const simultaneousCommand = {
       tenantSlug: tenantA.slug,
       serviceId: tenantA.serviceId,
@@ -540,13 +527,7 @@ bookingTest(
 
 bookingTest(
   "owner inbox preserves booking snapshots and isolates tenants",
-  async ({
-    runtime,
-    repository,
-    tenantA,
-    tenantB,
-    appointmentDate,
-  }) => {
+  async ({ runtime, repository, tenantA, tenantB, appointmentDate }) => {
     const tenantAIdempotencyKey = randomUUID();
     const identicalCustomer = {
       customerName: "  Ada Okafor  ",
@@ -650,10 +631,7 @@ bookingTest(
         status: "pending",
       },
     );
-    assert.notEqual(
-      pendingA.appointments[0]?.id,
-      pendingB.appointments[0]?.id,
-    );
+    assert.notEqual(pendingA.appointments[0]?.id, pendingB.appointments[0]?.id);
     assert.equal(
       await getOwnerPendingAppointments(
         runtime.db,
@@ -667,11 +645,7 @@ bookingTest(
 
 bookingTest(
   "rejects unknown tenant slugs",
-  async ({
-    repository,
-    tenantA,
-    appointmentDate,
-  }) => {
+  async ({ repository, tenantA, appointmentDate }) => {
     const unknownTenantResult = await requestAppointment(repository, {
       tenantSlug: `missing-${randomUUID().slice(0, 8)}`,
       serviceId: tenantA.serviceId,
@@ -690,10 +664,7 @@ bookingTest(
 
 bookingTest(
   "rejects past and beyond-horizon booking times",
-  async ({
-    repository,
-    tenantA,
-  }) => {
+  async ({ repository, tenantA }) => {
     for (const preferredTime of [
       `${futureLocalDate(-1)}T10:30`,
       `${futureLocalDate(731)}T10:30`,
@@ -717,12 +688,7 @@ bookingTest(
 
 bookingTest(
   "permits an availability exception and retries the same key after a slot failure",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-    appointmentDate,
-  }) => {
+  async ({ administrator, repository, tenantA, appointmentDate }) => {
     const retryableRequest = {
       tenantSlug: tenantA.slug,
       serviceId: tenantA.serviceId,
@@ -770,11 +736,7 @@ bookingTest(
 
 bookingTest(
   "reclaims an expired fingerprint beyond the bounded cleanup batch",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-  }) => {
+  async ({ administrator, repository, tenantA }) => {
     const expiredFingerprintCommand = {
       tenantSlug: tenantA.slug,
       serviceId: tenantA.serviceId,
@@ -831,13 +793,7 @@ bookingTest(
 
 bookingTest(
   "rejects an overlapping service buffer and closed availability exception",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-    tenantB,
-    appointmentDate,
-  }) => {
+  async ({ administrator, repository, tenantA, tenantB, appointmentDate }) => {
     const tenantAIdempotencyKey = randomUUID();
     const identicalCustomer = {
       customerName: "  Ada Okafor  ",
@@ -916,10 +872,7 @@ bookingTest(
 
 bookingTest(
   "rejects a nonexistent local time during the DST spring-forward gap",
-  async ({
-    repository,
-    tenantB,
-  }) => {
+  async ({ repository, tenantB }) => {
     const dstYear = new Date().getUTCFullYear() + 1;
     const dstGap = await requestAppointment(repository, {
       tenantSlug: tenantB.slug,
@@ -939,11 +892,7 @@ bookingTest(
 
 bookingTest(
   "serializes different customers racing for the same staff slot",
-  async ({
-    repository,
-    tenantA,
-    appointmentDate,
-  }) => {
+  async ({ repository, tenantA, appointmentDate }) => {
     const racingCommands = ["First Racer", "Second Racer"].map(
       (customerName) =>
         requestAppointment(repository, {
@@ -969,13 +918,7 @@ bookingTest(
 
 bookingTest(
   "database exclusion constraint rejects direct overlapping writes for both active statuses",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-    tenantB,
-    appointmentDate,
-  }) => {
+  async ({ administrator, repository, tenantA, tenantB, appointmentDate }) => {
     const tenantAIdempotencyKey = randomUUID();
     const identicalCustomer = {
       customerName: "  Ada Okafor  ",
@@ -1071,11 +1014,7 @@ bookingTest(
 
 bookingTest(
   "writes one appointment, event, audit, and outbox row per accepted booking",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-  }) => {
+  async ({ administrator, repository, tenantA }) => {
     for (let day = 30; day < 36; day += 1) {
       const command = {
         tenantSlug: tenantA.slug,
@@ -1120,13 +1059,7 @@ bookingTest(
 
 bookingTest(
   "reuses phone customers across distinct bookings without crossing tenants",
-  async ({
-    administrator,
-    repository,
-    tenantA,
-    tenantB,
-    appointmentDate,
-  }) => {
+  async ({ administrator, repository, tenantA, tenantB, appointmentDate }) => {
     const phone = "+2348000000000";
     const book = (tenant: typeof tenantA | typeof tenantB, time: string) =>
       requestAppointment(repository, {
@@ -1163,7 +1096,9 @@ bookingTest(
         assert.equal(customers.length, 1);
         assert.ok(customers[0]);
         assert.ok(
-          appointments.every((appointment) => appointment.customerId === customers[0]?.id),
+          appointments.every(
+            (appointment) => appointment.customerId === customers[0]?.id,
+          ),
         );
         return { id: customers[0].id, count: appointments.length };
       });
