@@ -190,14 +190,14 @@ async function selectAvailableAssignment(
 
   for (const assignment of assignments) {
     const preferredTimes = await transaction.execute<{
-      startsAt: string;
+      startsAtMs: number;
       roundTrip: string;
       meetsLeadTime: boolean;
       withinHorizon: boolean;
       alignsToSlot: boolean;
     }>(sql`
       select
-        (${command.preferredTime}::timestamp at time zone ${assignment.timeZone}) as "startsAt",
+        (extract(epoch from (${command.preferredTime}::timestamp at time zone ${assignment.timeZone})) * 1000)::double precision as "startsAtMs",
         to_char(
           (${command.preferredTime}::timestamp at time zone ${assignment.timeZone})
             at time zone ${assignment.timeZone},
@@ -227,8 +227,8 @@ async function selectAvailableAssignment(
     }
     hasValidPreferredTime = true;
 
-    // Drizzle's raw PostgreSQL results leave timestamps as strings.
-    const startsAt = new Date(preferred.startsAt);
+    // PostgreSQL returns epoch milliseconds for an unambiguous UTC instant.
+    const startsAt = new Date(preferred.startsAtMs);
     const endsAt = new Date(
       startsAt.getTime() + assignment.durationMinutes * 60_000,
     );
@@ -466,6 +466,41 @@ export class PostgresAppointmentRequestRepository implements AppointmentRequestR
               result,
             );
           };
+
+          // The content lock also protects retries after fingerprint expiry.
+          // Compare with the domain normalizer while preserving stored details.
+          const candidates = await transaction.execute<{
+            id: string;
+            customerName: string;
+            contactDetail: string;
+          }>(sql`
+            select appointment.id,
+              appointment.customer_name_snapshot as "customerName",
+              appointment.customer_contact_snapshot as "contactDetail"
+            from appointments as appointment
+            join appointment_services as service
+              on service.tenant_id = appointment.tenant_id
+             and service.appointment_id = appointment.id
+            where appointment.tenant_id = ${tenantId}
+              and service.tenant_id = ${tenantId}
+              and service.service_id = ${command.serviceId}
+              and appointment.source = 'public_web'
+              and appointment.status in ('pending', 'confirmed')
+              and appointment.preferred_time_local_snapshot = ${command.preferredTime}
+            order by appointment.created_at, appointment.id
+          `);
+          const existing = candidates.find(
+            (candidate) =>
+              appointmentRequestIdentity({ ...command, ...candidate }) ===
+              appointmentRequestIdentity(command),
+          );
+          if (existing) {
+            return complete({
+              ok: true,
+              appointment: { id: existing.id, status: "pending" },
+              outcome: "duplicate",
+            });
+          }
 
           const assignments = await transaction.execute<AssignmentRow>(sql`
             select
