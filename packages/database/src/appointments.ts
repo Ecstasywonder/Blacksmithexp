@@ -190,7 +190,7 @@ async function selectAvailableAssignment(
 
   for (const assignment of assignments) {
     const preferredTimes = await transaction.execute<{
-      startsAtMs: number;
+      startsAt: string;
       roundTrip: string;
       meetsLeadTime: boolean;
       withinHorizon: boolean;
@@ -227,8 +227,8 @@ async function selectAvailableAssignment(
     }
     hasValidPreferredTime = true;
 
-    // Raw Drizzle results do not decode timestamps to Date; use UTC epoch milliseconds.
-    const startsAt = new Date(preferred.startsAtMs);
+    // Drizzle's raw PostgreSQL results leave timestamps as strings.
+    const startsAt = new Date(preferred.startsAt);
     const endsAt = new Date(
       startsAt.getTime() + assignment.durationMinutes * 60_000,
     );
@@ -778,9 +778,10 @@ export async function getOwnerPendingAppointments(
       return null;
     }
 
-    const pendingAppointments =
-      await transaction.execute<PendingAppointmentRow>(
-        sql`
+    const pendingAppointments = await transaction.execute<
+      Omit<PendingAppointmentRow, "createdAt"> & { createdAt: string }
+    >(
+      sql`
         select
           appointment.id,
           appointment.status,
@@ -799,11 +800,14 @@ export async function getOwnerPendingAppointments(
           and appointment.status = 'pending'
         order by appointment.created_at asc, appointment.id asc
       `,
-      );
+    );
 
     return {
       ...authorizedTenant,
-      appointments: [...pendingAppointments],
+      appointments: pendingAppointments.map((appointment) => ({
+        ...appointment,
+        createdAt: new Date(appointment.createdAt),
+      })),
     };
   });
 }

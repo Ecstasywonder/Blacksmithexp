@@ -4,3 +4,10 @@ playwright-report/
 **/playwright-report/
 test-results/
 **/test-results/
+Blacksmithexp/
+**/node_modules/
+**/.next/
+**/test-results/
+**/playwright-report/
+**/coverage/
+**/*.tsbuildinfo

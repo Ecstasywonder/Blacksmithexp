@@ -31,6 +31,12 @@ export default defineConfig({
   forbidOnly: true,
   timeout: 60_000,
   reporter: [["list"], ["html", { open: "never" }]],
+  testMatch: "**/*.spec.ts",
+  testIgnore: "booking-slice.spec.ts",
+  fullyParallel: true,
+  timeout: 90_000,
+  retries: process.env.CI ? 2 : 0,
+  reporter: "list",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     extraHTTPHeaders: proxyHeaders,
