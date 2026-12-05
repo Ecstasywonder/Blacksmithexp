@@ -21,11 +21,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @chairly/e2e exec playwright install --with-deps chromium
-      - name: Show exact formatting corrections (diagnostic only)
-        run: |
-          pnpm exec prettier --write packages/database/src/appointments.integration.test.ts
-          git diff -- packages/database/src/appointments.integration.test.ts
-          git restore -- packages/database/src/appointments.integration.test.ts
       - run: pnpm verify:local
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -35,3 +30,18 @@ jobs:
             tests/e2e/playwright-report/
             tests/e2e/test-results/
           retention-days: 7
+  booking-slice:
+    name: Isolated Docker booking slice (one-time acceptance evidence)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: First clean booking slice run
+        run: bash tooling/booking-slice/run.sh up
+      - name: Completely tear down slice
+        run: bash tooling/booking-slice/run.sh down
+      - name: Repeat setup and all scenarios
+        run: bash tooling/booking-slice/run.sh up
+      - name: Remove disposable slice
+        if: always()
+        run: bash tooling/booking-slice/run.sh down
