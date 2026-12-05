@@ -21,6 +21,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @chairly/e2e exec playwright install --with-deps chromium
+      - name: Show exact formatting corrections (diagnostic only)
+        run: |
+          pnpm exec prettier --write packages/database/src/appointments.integration.test.ts
+          git diff -- packages/database/src/appointments.integration.test.ts
+          git restore -- packages/database/src/appointments.integration.test.ts
       - run: pnpm verify:local
       - uses: actions/upload-artifact@v4
         if: failure()
