@@ -114,6 +114,9 @@ cover both one and two available staff, so spare capacity cannot hide duplicates
 
 The real suite signs its local gateway identity headers using disposable verification
 credentials. The production signature validation remains enabled.
+
+## Isolated booking slice (BEW-006)
+
 Run the isolated real booking slice from the repository root:
 
 ```sh
@@ -123,4 +126,4 @@ bash tooling/booking-slice/run.sh up
 See [setup, demo credentials and reset instructions](../../README.md#run-the-booking-slice).
 `booking-slice.spec.ts` uses real PostgreSQL, local OIDC and the production app to cover validation, happy path, tenant isolation and duplicate submission, including axe accessibility checks. `playwright.slice.config.ts` runs these serially without retries or captured authentication traces. The runner resets the two disposable tenants before each run.
 
-`pnpm test:e2e` separately runs the existing synthetic-catalog UI regression suite. It excludes the real slice spec; the slice runner invokes that spec explicitly and also runs the synthetic suite in a separate disposable container to preserve the real app build. The happy-path customer uses an anonymous browser context separate from the signed-in owner. All fixtures are fictional.
+The slice runner invokes the real slice spec explicitly, then runs only `pnpm --filter @chairly/e2e test:synthetic` in a separate disposable container to preserve the real app build. The standard `pnpm test:e2e` runs the BEW-005 real-database guarantees and synthetic regressions, not the isolated slice spec. The happy-path customer uses an anonymous browser context separate from the signed-in owner. All fixtures are fictional.

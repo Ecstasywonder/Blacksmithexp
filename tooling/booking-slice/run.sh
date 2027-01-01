@@ -65,7 +65,7 @@ case "$action" in
     done
     run_step 'resetting disposable demo appointments for repeatable browser tests' 75 "${compose[@]}" exec -T slice timeout 60 pnpm --filter @chairly/database exec tsx src/booking-slice-seed.ts --reset-appointments
     run_step 'four real booking browser scenarios (validation, happy path, tenant isolation, duplicate)' 255 "${compose[@]}" exec -T slice timeout 240 pnpm --filter @chairly/e2e exec playwright test --config playwright.slice.config.ts
-    run_step 'existing browser regression suite' 315 "${compose[@]}" run --rm --no-deps -T slice timeout 300 pnpm test:e2e
+    run_step 'existing browser regression suite' 315 "${compose[@]}" run --rm --no-deps -T slice timeout 300 pnpm --filter @chairly/e2e test:synthetic
     elapsed=$((SECONDS-started))
     printf '\nBooking slice PASSED in %s seconds.\nCustomer: http://127.0.0.1:3310/luma-studio\nOwner: http://127.0.0.1:3310/sign-in (password: booking-demo)\n' "$elapsed"
     if (( elapsed >= 600 )); then
